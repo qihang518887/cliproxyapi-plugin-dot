@@ -179,7 +179,7 @@ jobs:
               fi
 
               # 2. Build a separate test-only .so with local-endpoint overlay (never uploaded).
-              go build -mod=readonly -overlay "$overlay" -buildmode=c-shared -o "$tmp_dir/codex-aeon.so" .
+              go build -buildvcs=false -mod=readonly -overlay "$overlay" -buildmode=c-shared -o "$tmp_dir/codex-aeon.so" .
 
               # 3. Real host handlers against the local mock upstream.
               formats="$(go -C /work/dev test -v -mod=readonly -overlay "$overlay" -count=1 -timeout 120s -run "^TestDotFormats$" ./test 2>&1)" || { echo "$formats"; exit 1; }
