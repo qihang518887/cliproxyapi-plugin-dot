@@ -31,9 +31,6 @@ jobs:
           - goarch: amd64
             runner: ubuntu-24.04
             manylinux_image: quay.io/pypa/manylinux2014_x86_64
-          - goarch: arm64
-            runner: ubuntu-24.04-arm
-            manylinux_image: quay.io/pypa/manylinux2014_aarch64
     steps:
       - name: Checkout plugin
         uses: actions/checkout@v6
@@ -138,7 +135,6 @@ jobs:
               elf_header="$(readelf -h "$out")"
               case "$GOARCH" in
                 amd64) grep -q "Machine:.*Advanced Micro Devices X86-64" <<< "$elf_header" ;;
-                arm64) grep -q "Machine:.*AArch64" <<< "$elf_header" ;;
               esac
               glibc_versions="$(readelf --version-info "$out" | sed -n "s/.*Name: GLIBC_\([0-9.]*\).*/\1/p" | sort -Vu)"
               if [[ -n "$glibc_versions" ]]; then

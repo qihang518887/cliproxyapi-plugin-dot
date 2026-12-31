@@ -2,7 +2,7 @@
 """Package Linux release archives and store registry for codex-aeon.
 
 Usage: package-linux.py OWNER/REPO INPUT_DIR OUTPUT_DIR
-INPUT_DIR must contain amd64/codex-aeon.so and arm64/codex-aeon.so.
+INPUT_DIR must contain amd64/codex-aeon.so.
 """
 
 import argparse
@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
-ARCHES = ("amd64", "arm64")
+ARCHES = ("amd64",)
 ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z.+-]*$")
 
@@ -51,7 +51,7 @@ def build_zip(zip_path: Path, so_bytes: bytes, lib_name: str, license_bytes: byt
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build Linux plugin store release assets.")
     parser.add_argument("owner_repo", metavar="OWNER/REPO", help="GitHub repository, e.g. octocat/codex-aeon")
-    parser.add_argument("input_dir", type=Path, help="directory with amd64/<id>.so and arm64/<id>.so")
+    parser.add_argument("input_dir", type=Path, help="directory with amd64/<id>.so")
     parser.add_argument("output_dir", type=Path, help="output directory for ZIPs, checksums.txt, registry.json")
     args = parser.parse_args(argv)
 

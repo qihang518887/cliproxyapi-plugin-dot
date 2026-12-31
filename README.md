@@ -4,7 +4,7 @@
 
 ## 适用环境
 
-- 仅支持 **Linux glibc** 宿主（`linux/amd64` 与 `linux/arm64` 双架构）。CPA 的 Linux 发行版必须使用带 CGO 的默认 glibc 包，不能使用 musl/OpenWrt 的 `*_no-plugin` 包。
+- 仅支持 **Linux glibc** 宿主（`linux/amd64`）。CPA 的 Linux 发行版必须使用带 CGO 的默认 glibc 包，不能使用 musl/OpenWrt 的 `*_no-plugin` 包。
 - 前提：宿主已有可用的**文件型 Codex OAuth 登录**；插件只读取已有登录，不提供登录入口，也不会刷新或改写凭据。
 - 全局必须开启 `plugins.enabled: true`，否则插件文件即使已安装也不会加载。
 
@@ -38,16 +38,13 @@ plugins:
 
 ```bash
 # 在 cliproxyapi-plugin-dot/ 目录执行；go.mod 使用同级 ../dev 的依赖
-# 输出目录需按 amd64/codex-aeon.so 与 arm64/codex-aeon.so 组织
+# 输出目录需按 amd64/codex-aeon.so 组织
 export CGO_ENABLED=1 GOOS=linux
 GOARCH=amd64 go build -mod=readonly -trimpath -buildmode=c-shared \
   -ldflags "-X main.author=qihang518887 -X main.repository=https://github.com/qihang518887/cliproxyapi-plugin-dot" \
   -o dist/input/amd64/codex-aeon.so .
-GOARCH=arm64 go build -mod=readonly -trimpath -buildmode=c-shared \
-  -ldflags "-X main.author=qihang518887 -X main.repository=https://github.com/qihang518887/cliproxyapi-plugin-dot" \
-  -o dist/input/arm64/codex-aeon.so .
 
-# 生成商店发布物（registry.json、双架构 ZIP、checksums.txt）
+# 生成商店发布物（registry.json、amd64 ZIP、checksums.txt）
 python3 scripts/package-linux.py qihang518887/cliproxyapi-plugin-dot dist/input dist/output
 ```
 

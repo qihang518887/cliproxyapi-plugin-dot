@@ -194,7 +194,13 @@ func TestDotFormats(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("DOT_LOCAL_TEST", srv.URL)
+	testDir := os.Getenv("DOT_TEST_DIR")
+	if testDir == "" {
+		t.Fatal("DOT_TEST_DIR is required")
+	}
+	if err := os.WriteFile(filepath.Join(testDir, "mock-url"), []byte(srv.URL), 0600); err != nil {
+		t.Fatal(err)
+	}
 	h := pluginhost.New()
 	defer h.ShutdownAllContext(ctx)
 	yes := true
