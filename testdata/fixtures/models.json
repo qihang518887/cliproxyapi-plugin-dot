@@ -1,0 +1,81 @@
+{
+  "data": {
+    "values": [
+      {
+        "id": "gpt-hidden-probe",
+        "displayName": "GPT Hidden Probe",
+        "hidden": true
+      },
+      {
+        "id": "gpt-6.3-astra",
+        "displayName": "GPT-6.3-Astra",
+        "contextWindow": 272000,
+        "maxContextWindow": 872000,
+        "maxOutputTokens": 128000,
+        "defaultReasoningEffort": "low",
+        "supportedReasoningEfforts": {
+          "values": [
+            {
+              "reasoningEffort": "low"
+            },
+            {
+              "reasoningEffort": "medium"
+            },
+            {
+              "reasoningEffort": "high"
+            },
+            {
+              "reasoningEffort": "ultra"
+            },
+            {
+              "reasoningEffort": "persistent"
+            }
+          ]
+        },
+        "inputModalities": {
+          "values": [
+            "INPUT_MODALITY_TEXT",
+            "INPUT_MODALITY_IMAGE"
+          ]
+        },
+        "serviceTiers": {
+          "values": [
+            "fast"
+          ]
+        }
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "displayName": "GPT-6.2-Sol",
+        "contextWindow": 500000,
+        "maxContextWindow": 872000,
+        "maxOutputTokens": 128000,
+        "defaultReasoningEffort": "medium",
+        "supportedReasoningEfforts": {
+          "values": [
+            {
+              "reasoningEffort": "low"
+            },
+            {
+              "reasoningEffort": "medium"
+            },
+            {
+              "reasoningEffort": "high"
+            }
+          ]
+        },
+        "inputModalities": {
+          "values": [
+            "INPUT_MODALITY_TEXT",
+            "INPUT_MODALITY_IMAGE"
+          ]
+        },
+        "serviceTiers": {
+          "values": [
+            "fast"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "rateLimits": {
+    "planType": "PLAN_TYPE_PLUS",
+    "primary": {
+      "usedPercent": "12.5",
+      "windowDurationMins": "300",
+      "resetsAt": "1890000000"
+    },
+    "secondary": {
+      "usedPercent": "45.25",
+      "windowDurationMins": "10080",
+      "resetsAt": "1890604800"
+    },
+    "credits": {
+      "hasCredits": false,
+      "balance": "0"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "created": 1890000000,
+  "model": "gpt-image-2-codex",
+  "data": [
+    {
+      "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+      "revised_prompt": "synthetic 1x1 test pixel"
+    }
+  ],
+  "usage": {
+    "input_tokens": 12,
+    "output_tokens": 100,
+    "total_tokens": 112
+  }
+}

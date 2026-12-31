@@ -1,0 +1,202 @@
+name: linux-c-shared
+
+on:
+  workflow_dispatch:
+    inputs:
+      author:
+        description: 'Plugin maintainer metadata (defaults to repository owner)'
+        required: false
+        type: string
+      repository:
+        description: 'Plugin repository URL metadata (defaults to this repository URL)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.26.10'
+  HOST_REPOSITORY: router-for-me/CLIProxyAPI
+  HOST_COMMIT: 8a6dcb9b87987a96aff3e045e11339eb4f8f8f9f
+
+jobs:
+  build-linux:
+    name: linux-${{ matrix.goarch }} glibc
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goarch: amd64
+            runner: ubuntu-24.04
+            manylinux_image: quay.io/pypa/manylinux2014_x86_64
+          - goarch: arm64
+            runner: ubuntu-24.04-arm
+            manylinux_image: quay.io/pypa/manylinux2014_aarch64
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v6
+        with:
+          path: plugin
+
+      - name: Checkout pinned public host
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.HOST_REPOSITORY }}
+          ref: ${{ env.HOST_COMMIT }}
+          fetch-depth: 1
+          path: dev
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: |
+            plugin/go.sum
+            dev/go.sum
+
+      - name: Verify host and test harness availability
+        env:
+          PLUGIN_AUTHOR_INPUT: ${{ inputs.author }}
+          PLUGIN_REPOSITORY_INPUT: ${{ inputs.repository }}
+        run: |
+          set -euo pipefail
+          test "$(git -C dev rev-parse HEAD)" = "${HOST_COMMIT}"
+          for f in \
+            testdata/endpoints.go \
+            testdata/formats_test.go \
+            testdata/codex_dispatch_test.go; do
+            if [[ ! -f "plugin/$f" ]]; then
+              echo "::error::Required host simulation test file is missing from plugin repository: $f"
+              exit 1
+            fi
+          done
+          if [[ ! -d plugin/testdata/fixtures ]]; then
+            echo "::error::Required test fixture directory is missing from plugin repository: testdata/fixtures"
+            exit 1
+          fi
+
+          author="${PLUGIN_AUTHOR_INPUT:-$GITHUB_REPOSITORY_OWNER}"
+          repository="${PLUGIN_REPOSITORY_INPUT:-${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}}"
+          if [[ -z "$author" || -z "$repository" || "$repository" == *example.invalid* ]]; then
+            echo "::error::Plugin author/repository metadata must be confirmed and non-empty"
+            exit 1
+          fi
+          echo "PLUGIN_AUTHOR=$author" >> "$GITHUB_ENV"
+          echo "PLUGIN_REPOSITORY=$repository" >> "$GITHUB_ENV"
+
+      - name: Build, verify, and run host simulation tests in manylinux2014
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          MANYLINUX_IMAGE: ${{ matrix.manylinux_image }}
+          CGO_ENABLED: '1'
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          host_goroot="$(go env GOROOT)"
+          host_gomodcache="$(go env GOMODCACHE)"
+          host_gocache="$(go env GOCACHE)"
+          mkdir -p "$host_gomodcache" "$host_gocache"
+
+          docker run --rm -i \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$host_goroot:/usr/local/go:ro" \
+            -v "$host_gomodcache:/go-mod-cache" \
+            -v "$host_gocache:/go-build-cache" \
+            -e GOARCH \
+            -e CGO_ENABLED \
+            -e GOTOOLCHAIN \
+            -e PLUGIN_AUTHOR \
+            -e PLUGIN_REPOSITORY \
+            -e GOROOT=/usr/local/go \
+            -e PATH=/usr/local/go/bin:/opt/rh/devtoolset-10/root/usr/bin:/usr/local/bin:/usr/bin:/bin \
+            -e GOPATH=/tmp/go \
+            -e GOMODCACHE=/go-mod-cache \
+            -e GOCACHE=/go-build-cache \
+            -e HOME=/tmp/home \
+            -e NO_PROXY=127.0.0.1,localhost \
+            -e no_proxy=127.0.0.1,localhost \
+            "$MANYLINUX_IMAGE" \
+            bash -euo pipefail -s <<'BUILD'
+              mkdir -p "$HOME" /tmp/go
+              cd /work/plugin
+              export GOFLAGS=-mod=readonly
+              go version
+              gcc -dumpmachine
+              gcc --version
+
+              echo "::group::Build production c-shared library"
+              mkdir -p /work/plugin/dist
+              out="/work/plugin/dist/codex-aeon-linux-${GOARCH}.so"
+              go build -mod=readonly -trimpath -buildvcs=false -buildmode=c-shared \
+                -ldflags "-s -w -X main.author=${PLUGIN_AUTHOR} -X main.repository=${PLUGIN_REPOSITORY}" \
+                -o "$out" .
+
+              echo "::group::Verify ELF architecture and GLIBC <= 2.17"
+              elf_header="$(readelf -h "$out")"
+              case "$GOARCH" in
+                amd64) grep -q "Machine:.*Advanced Micro Devices X86-64" <<< "$elf_header" ;;
+                arm64) grep -q "Machine:.*AArch64" <<< "$elf_header" ;;
+              esac
+              glibc_versions="$(readelf --version-info "$out" | sed -n "s/.*Name: GLIBC_\([0-9.]*\).*/\1/p" | sort -Vu)"
+              if [[ -n "$glibc_versions" ]]; then
+                printf "GLIBC versions:\n%s\n" "$glibc_versions"
+                max_glibc="$(printf "%s\n" "$glibc_versions" | sort -V | tail -n 1)"
+                if [[ "$(printf "2.17\n%s\n" "$max_glibc" | sort -V | tail -n 1)" != "2.17" ]]; then
+                  echo "::error::linux ${GOARCH} plugin requires GLIBC_${max_glibc}, expected GLIBC_2.17 or older" >&2
+                  exit 1
+                fi
+              fi
+
+              echo "::group::Verify exported plugin symbols"
+              nm_out="$(nm -D --defined-only "$out")"
+              grep -E "[[:space:]]T[[:space:]]cliproxy_plugin_init_v2$" <<< "$nm_out"
+              echo "::endgroup::"
+
+              echo "::group::Unit tests"
+              go test -race -mod=readonly -count=1 ./...
+              echo "::endgroup::"
+
+              echo "::group::Host integration tests with local mock upstream"
+              tmp_dir="$(mktemp -d /tmp/dot-test-XXXXXX)"
+              export DOT_TEST_DIR="$tmp_dir"
+              cp -r testdata/fixtures "$tmp_dir/"
+
+              # Overlay paths use container paths so plugin and host packages resolve them identically.
+              overlay="$tmp_dir/overlay.json"
+              printf '%s\n' '{"Replace":{"/work/plugin/endpoints.go":"/work/plugin/testdata/endpoints.go","/work/dev/test/dot_formats_test.go":"/work/plugin/testdata/formats_test.go","/work/dev/sdk/cliproxy/dot_dispatch_test.go":"/work/plugin/testdata/codex_dispatch_test.go"}}' > "$overlay"
+
+              # 1. Unmodified production .so must load and register in the real host pluginhost.
+              mkdir -p "$tmp_dir/binary"
+              cp "$out" "$tmp_dir/binary/codex-aeon.so"
+              smoke="$(go -C /work/dev test -v -mod=readonly -overlay "$overlay" -count=1 -timeout 120s -run "^TestDotBinary$" ./test 2>&1)" || { echo "$smoke"; exit 1; }
+              printf "%s\n" "$smoke"
+              if [[ "$smoke" != *"PASS: TestDotBinary"* ]]; then
+                echo "::error::Production .so smoke test did not pass (TestDotBinary missing or failed)" >&2
+                exit 1
+              fi
+
+              # 2. Build a separate test-only .so with local-endpoint overlay (never uploaded).
+              go build -mod=readonly -overlay "$overlay" -buildmode=c-shared -o "$tmp_dir/codex-aeon.so" .
+
+              # 3. Real host handlers against the local mock upstream.
+              formats="$(go -C /work/dev test -v -mod=readonly -overlay "$overlay" -count=1 -timeout 120s -run "^TestDotFormats$" ./test 2>&1)" || { echo "$formats"; exit 1; }
+              printf "%s\n" "$formats"
+              if [[ "$formats" != *"PASS: TestDotFormats"* ]]; then
+                echo "::error::Host regression TestDotFormats missing or failed" >&2
+                exit 1
+              fi
+
+              # 4. Dispatch boundary probe inside host sdk/cliproxy.
+              go -C /work/dev test -v -mod=readonly -overlay "$overlay" -count=1 -timeout 120s -run "^TestDotCodexDispatchBoundary$" ./sdk/cliproxy
+              echo "::endgroup::"
+          BUILD
+
+      - name: Upload Linux plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-aeon-linux-${{ matrix.goarch }}
+          path: plugin/dist/codex-aeon-linux-${{ matrix.goarch }}.so
+          if-no-files-found: error
