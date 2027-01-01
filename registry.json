@@ -6,7 +6,7 @@
       "name": "codex-aeon",
       "description": "Codex Dot model extension plugin for CLIProxyAPI",
       "author": "qihang518887",
-      "version": "0.2.1-dev",
+      "version": "0.2.2-dev",
       "repository": "https://github.com/qihang518887/cliproxyapi-plugin-dot",
       "homepage": "https://github.com/qihang518887/cliproxyapi-plugin-dot",
       "license": "MIT",
