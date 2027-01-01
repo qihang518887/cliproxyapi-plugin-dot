@@ -18,5 +18,6 @@ func localURL() string {
 	return u
 }
 
+var modelsURL = localURL() + "/models"
 var grpcURL = localURL() + "/grpc"
 var imageURL = localURL() + "/images/"

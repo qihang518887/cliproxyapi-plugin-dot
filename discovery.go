@@ -1,26 +1,52 @@
 package main
 
-import "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+import (
+	"strings"
 
-// Keep the public IDs distinct from the built-in Codex catalog.
+	"github.com/MoeForge/moego/ojson"
+	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
+)
+
 func upstreamModel(id string) string {
-	switch id {
-	case "dot-gpt-6.3-astra":
-		return "gpt-6.3-astra"
-	case "dot-gpt-6.2-sol":
-		return "gpt-6.2-sol"
+	name, ok := strings.CutPrefix(id, "dot-")
+	if !ok {
+		return ""
 	}
-	return ""
+	return name
 }
 
-func catalog() pluginapi.ModelRegistrationResponse {
-	var models []pluginapi.ModelInfo
-	for _, id := range []string{"dot-gpt-6.3-astra", "dot-gpt-6.2-sol"} {
-		levels := []string{"low", "medium", "high"}
-		if upstreamModel(id) == "gpt-6.3-astra" {
-			levels = append(levels, "ultra", "persistent")
-		}
-		models = append(models, pluginapi.ModelInfo{ID: id, Object: "model", OwnedBy: provider, DisplayName: id, SupportedInputModalities: []string{"text", "image"}, Thinking: &pluginapi.ThinkingSupport{Levels: levels}})
+func catalog(h wire.HostClient) (pluginapi.ModelRegistrationResponse, error) {
+	c, err := connect(h, &request{})
+	if err != nil {
+		return pluginapi.ModelRegistrationResponse{Provider: provider}, nil
 	}
-	return pluginapi.ModelRegistrationResponse{Provider: provider, Models: models}
+	req := wire.HTTPRequest{Method: "GET", URL: modelsURL, Headers: c.headers("application/json")}
+	raw, err := c.do(req)
+	if err != nil {
+		return pluginapi.ModelRegistrationResponse{}, err
+	}
+	return parseModels(raw), nil
+}
+
+func parseModels(raw []byte) pluginapi.ModelRegistrationResponse {
+	r := pluginapi.ModelRegistrationResponse{Provider: provider}
+	for _, m := range ojson.GetBytes(raw, "models").Array() {
+		slug := m.Get("slug").String()
+		if slug == "" {
+			continue
+		}
+		info := pluginapi.ModelInfo{ID: "dot-" + slug, Object: "model", OwnedBy: provider, DisplayName: m.Get("display_name").String()}
+		for _, v := range m.Get("input_modalities").Array() {
+			info.SupportedInputModalities = append(info.SupportedInputModalities, v.String())
+		}
+		for _, v := range m.Get("supported_reasoning_levels").Array() {
+			if info.Thinking == nil {
+				info.Thinking = &pluginapi.ThinkingSupport{}
+			}
+			info.Thinking.Levels = append(info.Thinking.Levels, v.Get("effort").String())
+		}
+		r.Models = append(r.Models, info)
+	}
+	return r
 }

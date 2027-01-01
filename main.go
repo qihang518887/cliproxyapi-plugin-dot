@@ -40,14 +40,18 @@ func invoke(c *wire.Call) (*wire.Result, error) {
 		formats := []string{"codex", "openai-response"}
 		return &wire.Result{Data: obj{
 			"schema_version": pluginabi.SchemaVersion,
-			"metadata":       pluginapi.Metadata{Name: provider, Version: "0.2.1-dev", Author: author, GitHubRepository: repository},
+			"metadata":       pluginapi.Metadata{Name: provider, Version: "0.2.2-dev", Author: author, GitHubRepository: repository},
 			"capabilities": obj{
 				"model_registrar": true, "model_router": true, "executor": true, "executor_model_scope": "static",
 				"executor_input_formats": formats, "executor_output_formats": formats,
 			},
 		}}, nil
 	case "model.register":
-		return &wire.Result{Data: catalog()}, nil
+		models, err := catalog(c.HostClient())
+		if err != nil {
+			return nil, err
+		}
+		return &wire.Result{Data: models}, nil
 	case "model.route":
 		var r pluginapi.ModelRouteRequest
 		if err := c.Decode(&r); err != nil {

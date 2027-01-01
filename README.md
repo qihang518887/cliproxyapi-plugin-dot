@@ -1,6 +1,6 @@
 # cliproxyapi-plugin-dot（codex-aeon）
 
-为原版 CLIProxyAPI（CPA）增加 Codex Dot 模型 `dot-gpt-6.3-astra` 和 `dot-gpt-6.2-sol` 的独立 Go ABI 插件，无需修改宿主源码。
+为原版 CLIProxyAPI（CPA）增加 Codex Dot 模型 `dot-<slug>` 的独立 Go ABI 插件，无需修改宿主源码。
 
 ## 适用环境
 
@@ -26,9 +26,9 @@ plugins:
 ## 限制与未验证范围
 
 - **真实账号未验证**：离线测试使用模拟上游与合成账号验证了三协议、工具往返、取消与错误处理；尚未通过真实 Codex OAuth 账号验证 Dot 调用与远端中断。
-- **静态模型列表**：`dot-gpt-6.3-astra`、`dot-gpt-6.2-sol` 始终注册，不代表当前账号一定有上游调用权限。
+- **模型目录**：注册时通过宿主使用首个可用 Codex OAuth 文件读取 Codex `/backend-api/codex/models`，按返回顺序为每个 slug 添加 `dot-`（含隐藏项）。不探测可用性、不维护名单、不改写指定的推理档位。目录可见不代表 Dot 能生成回复。
 - **非原生多账号调度**：按 `host.auth.models` 和 `host.auth.get_runtime` 取首个可用文件型 Codex OAuth 账号，不继承原生选号、按账号重试或账号专属代理策略；不跨账号恢复会话。账号切换需自行重启会话。启用前应确认本 CPA 实例的调用者都允许使用该账号。
-- **API Key 边界**：仅有 API Key、无可用 Codex OAuth 文件时，插件模型虽可见但调用会失败。
+- **API Key 边界**：仅有 API Key、无可用 Codex OAuth 文件时，注册时无 Dot 模型。新增登录或目录更新后重新加载插件以刷新列表。
 - **同名 OpenAI 兼容配置**：若同名 provider 已配置为 OpenAI 兼容渠道，原生执行器优先。
 - 动态库属于宿主进程内受信代码，请只从可信来源获取并核对校验和。
 

@@ -144,9 +144,6 @@ func (c client) start(r request) (*turn, error) {
 	if effort == "" {
 		effort = "medium"
 	}
-	if model != "gpt-6.3-astra" && (effort == "persistent" || effort == "ultra") {
-		effort = "max"
-	}
 	pre := obj{"model": model, "threadSource": "aeon_child", "ephemeral": true, "deferredEnvironment": true, "enableTokenUsageProjection": true, "config": obj{"features": obj{"flags": obj{"apps": false}}}}
 	messageID := uuid()
 	add := obj{"clientUserMessageId": messageID, "model": model, "effort": effort}

@@ -25,6 +25,10 @@ func (c client) post(url string, body any, accept string) (wire.HTTPRequest, err
 	if err != nil {
 		return wire.HTTPRequest{}, err
 	}
+	return wire.HTTPRequest{HostCallbackID: c.callback, Method: "POST", URL: url, Headers: c.headers(accept), Body: raw}, nil
+}
+
+func (c client) headers(accept string) http.Header {
 	headers := http.Header{}
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", accept)
@@ -33,7 +37,7 @@ func (c client) post(url string, body any, accept string) (wire.HTTPRequest, err
 	headers.Set("X-OpenAI-Product-Sku", "codex")
 	headers.Set("Originator", "Codex Desktop")
 	headers.Set("User-Agent", "Codex Desktop/26.1201.41126 (Windows; x86_64)")
-	return wire.HTTPRequest{HostCallbackID: c.callback, Method: "POST", URL: url, Headers: headers, Body: raw}, nil
+	return headers
 }
 
 func rpcBody(method string, request any) map[string]any {
@@ -49,8 +53,12 @@ func (c client) send(url string, body any) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return c.do(req)
+}
+
+func (c client) do(req wire.HTTPRequest) ([]byte, error) {
 	var res pluginapi.HTTPResponse
-	if err = c.h.Do("host.http.do", req, &res, false); err != nil {
+	if err := c.h.Do("host.http.do", req, &res, false); err != nil {
 		return nil, err
 	}
 	if err := upstreamError(res.StatusCode, res.Headers, res.Body); err != nil {

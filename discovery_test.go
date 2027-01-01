@@ -9,9 +9,9 @@ import (
 )
 
 func TestModels(t *testing.T) {
-	r := catalog()
+	r := parseModels([]byte(`{"models":[{"slug":"future","visibility":"hide","supported_reasoning_levels":[{"effort":"persistent"}]}]}`))
 	m := r.Models[0]
-	if upstreamModel("gpt-6.3-astra") != "" || upstreamModel(m.ID) != "gpt-6.3-astra" || !slices.Contains(m.Thinking.Levels, "persistent") {
+	if upstreamModel("gpt-6.3-astra") != "" || upstreamModel(m.ID) != "future" || !slices.Contains(m.Thinking.Levels, "persistent") {
 		t.Fatal("incomplete models")
 	}
 }

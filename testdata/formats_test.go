@@ -72,12 +72,16 @@ func TestDotFormats(t *testing.T) {
 			w.WriteHeader(401)
 			return
 		}
+		if r.Method == "GET" && r.URL.Path == "/models" {
+			io.WriteString(w, `{"models":[{"slug":"gpt-6.3-astra","supported_reasoning_levels":[{"effort":"medium"},{"effort":"ultra"},{"effort":"persistent"}]},{"slug":"future","visibility":"hide","supported_reasoning_levels":[{"effort":"ultra"}]}]}`)
+			return
+		}
 		b, _ := io.ReadAll(r.Body)
 
 		switch ojson.GetBytes(b, "method").String() {
 		case "/oaiproto.codex_app_server_backend.ThreadService/Prewarm":
 			prewarms.Add(1)
-			if id := ojson.GetBytes(b, "request.model").String(); id != "gpt-6.3-astra" && id != "gpt-6.2-sol" {
+			if id := ojson.GetBytes(b, "request.model").String(); id != "gpt-6.3-astra" && id != "future" {
 				t.Error("unmapped upstream model", id)
 			}
 			switch mode := ojson.GetBytes(b, "request.developerInstructions").String(); mode {
@@ -210,8 +214,6 @@ func TestDotFormats(t *testing.T) {
 	h.SetAuthManager(mgr)
 	h.ApplyConfig(ctx, &config.Config{AuthDir: authDir, Plugins: config.PluginsConfig{Enabled: true, Dir: os.Getenv("DOT_TEST_DIR"), Configs: map[string]config.PluginInstanceConfig{"codex-aeon": {Enabled: &yes}}}})
 	reg := registry.GetGlobalRegistry()
-	h.RegisterModels(ctx, reg)
-	h.RegisterExecutors(mgr, reg)
 	if h.HasAuthProvider("codex-aeon") {
 		t.Fatal("unexpected independent login")
 	}
@@ -229,6 +231,8 @@ func TestDotFormats(t *testing.T) {
 	}
 	reg.RegisterClient(a.ID, "codex", []*registry.ModelInfo{{ID: "gpt-6.3-astra"}})
 	defer reg.UnregisterClient(a.ID)
+	h.RegisterModels(ctx, reg)
+	h.RegisterExecutors(mgr, reg)
 	mgr.RefreshSchedulerEntry(a.ID)
 	base := handlers.NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, mgr)
 	base.SetPluginHost(h)
@@ -258,7 +262,9 @@ func TestDotFormats(t *testing.T) {
 		if prewarms.Load() != 0 {
 			t.Fatal("native model hijacked")
 		}
-		post("/v1/responses", `{`+strings.Replace(baseInput, "6.3-astra", "6.2-sol", 1)+`,"input":"ping"}`, "pong")
+		wantEffort.Store("ultra")
+		defer wantEffort.Store("")
+		post("/v1/responses", `{`+strings.Replace(baseInput, "gpt-6.3-astra", "future", 1)+`,"reasoning":{"effort":"ultra"},"input":"ping"}`, "pong")
 	})
 	for _, stream := range []string{"true", "false"} {
 		post("/v1/responses", `{`+baseInput+`,"instructions":"summary","input":"ping","reasoning":{"effort":"persistent","summary":"auto"},"stream":`+stream+`}`, "sample-summary")
